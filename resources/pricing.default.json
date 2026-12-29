@@ -1,0 +1,550 @@
+{
+  "_schema": "agent-quota-hud-pricing-v1",
+  "_source": {
+    "checked_at": "2026-12-22",
+    "deepseek_checked_at": "2026-12-19",
+    "gemini_checked_at": "2026-12-22",
+    "anthropic_checked_at": "2026-12-22",
+    "openai_gpt_6_2_checked_at": "2026-11-18",
+    "openai_gpt_6_3_checked_at": "2026-12-12",
+    "openai_gpt_6_3": "https://developers.openai.com/api/docs/models/gpt-6.3-astra",
+    "openai_gpt_5_6_sol": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+    "currency": "USD",
+    "unit": "per_million_text_tokens",
+    "openai": "https://developers.openai.com/api/docs/pricing",
+    "deepseek": "https://api-docs.deepseek.com/quick_start/pricing/",
+    "google_gemini": "https://ai.google.dev/gemini-api/docs/pricing",
+    "google_vertex": "https://cloud.google.com/vertex-ai/generative-ai/pricing",
+    "anthropic": "https://docs.anthropic.com/en/docs/about-claude/pricing",
+    "note": "API text-token equivalent, not a subscription bill. Standard global processing unless the log reports a supported tier. No unreported regional, cache-storage or server-tool charges. Pre-observation OpenAI cumulative history uses short-context standard rates. Historical DeepSeek totals without request times remain unknown."
+  },
+  "aliases": {
+    "gpt-5.6": "gpt-5.6-sol",
+    "deepseek-v4-flash": "deepseek-flash",
+    "deepseek-v4-flash-vision-exp": "deepseek-flash",
+    "deepseek-v4.1-flash": "deepseek-flash",
+    "deepseek-v4.1-flash-1017": "deepseek-flash",
+    "deepseek-v4.1-flash-1214": "deepseek-flash",
+    "deepseek-v4-1-flash-1214": "deepseek-flash",
+    "deepseek-v4-1-flash": "deepseek-flash",
+    "deepseek-v4-pro-0813": "deepseek-v4-pro",
+    "gemini-neon": "gemini-4-neon",
+    "gemini neon": "gemini-4-neon",
+    "gemini 4 neon": "gemini-4-neon",
+    "orchestrator (neon)": "gemini-4-neon",
+    "gemini-carbon": "gemini-4-carbon",
+    "gemini carbon": "gemini-4-carbon",
+    "gemini 4 carbon": "gemini-4-carbon",
+    "orchestrator (carbon)": "gemini-4-carbon",
+    "gemini-hydrogen": "gemini-4-hydrogen",
+    "gemini hydrogen": "gemini-4-hydrogen",
+    "gemini 4 hydrogen": "gemini-4-hydrogen",
+    "gemini-4-helium": "gemini-helium",
+    "gemini helium": "gemini-helium",
+    "gemini 4 helium": "gemini-helium",
+    "gemini 3.8 flash": "gemini-3.8-flash",
+    "gemini 3.5 flash": "gemini-3.5-flash",
+    "gemini 3.5 flash-lite": "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite": "gemini-3.5-flash-lite",
+    "gemini 3.1 flash-lite": "gemini-3.5-flash-lite",
+    "gemini 3.1 pro": "gemini-3.1-pro",
+    "gemini-3.1-pro-preview": "gemini-3.1-pro",
+    "gemini 3.1 pro preview": "gemini-3.1-pro",
+    "gemini-3-pro": "gemini-3.1-pro",
+    "gemini-3-pro-preview": "gemini-3.1-pro",
+    "gemini 3 pro": "gemini-3.1-pro",
+    "gemini-3-flash-preview": "gemini-3-flash",
+    "gemini 3 flash": "gemini-3-flash",
+    "gemini 3 flash preview": "gemini-3-flash",
+    "gemini 2.5 pro": "gemini-2.5-pro",
+    "gemini 2.5 flash": "gemini-2.5-flash",
+    "claude-opus-5.5": "claude-opus-5-5",
+    "claude opus 5.5": "claude-opus-5-5",
+    "claude-sonnet-5.5": "claude-sonnet-5-5",
+    "claude sonnet 5.5": "claude-sonnet-5-5",
+    "claude-opus-4.6": "claude-opus-4-6",
+    "claude opus 4.6": "claude-opus-4-6",
+    "claude-sonnet-4.6": "claude-sonnet-4-6",
+    "claude sonnet 4.6": "claude-sonnet-4-6"
+  },
+  "models": {
+    "gpt-5": {
+      "input_per_million": 1.25,
+      "cached_input_per_million": 0.125,
+      "output_per_million": 10.0
+    },
+    "gpt-5.1": {
+      "input_per_million": 1.25,
+      "cached_input_per_million": 0.125,
+      "output_per_million": 10.0
+    },
+    "gpt-5.2": {
+      "input_per_million": 1.75,
+      "cached_input_per_million": 0.175,
+      "output_per_million": 14.0
+    },
+    "gpt-5.2-pro": {
+      "input_per_million": 21.0,
+      "cached_input_per_million": 21.0,
+      "output_per_million": 168.0
+    },
+    "gpt-5.4": {
+      "input_per_million": 2.5,
+      "cached_input_per_million": 0.25,
+      "output_per_million": 15.0
+    },
+    "gpt-5.4-mini": {
+      "input_per_million": 0.75,
+      "cached_input_per_million": 0.075,
+      "output_per_million": 4.5
+    },
+    "gpt-5.4-nano": {
+      "input_per_million": 0.2,
+      "cached_input_per_million": 0.02,
+      "output_per_million": 1.25
+    },
+    "gpt-5.4-pro": {
+      "input_per_million": 30.0,
+      "cached_input_per_million": 30.0,
+      "output_per_million": 180.0
+    },
+    "gpt-5.5": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "output_per_million": 30.0
+    },
+    "gpt-5.5-pro": {
+      "input_per_million": 30.0,
+      "cached_input_per_million": 30.0,
+      "output_per_million": 180.0
+    },
+    "gpt-5.6-luna": {
+      "input_per_million": 0.2,
+      "cached_input_per_million": 0.02,
+      "output_per_million": 1.2,
+      "cache_write_30m_per_million": 0.25,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-5.6-terra": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.2,
+      "output_per_million": 12.0,
+      "cache_write_30m_per_million": 2.5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-5.6-sol": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "output_per_million": 30.0,
+      "cache_write_30m_per_million": 6.25,
+      "cache_write_12h_per_million": 12.5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6-astra": {
+      "input_per_million": 10.0,
+      "cached_input_per_million": 1.0,
+      "output_per_million": 50.0,
+      "cache_write_30m_per_million": 12.5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6-luna": {
+      "input_per_million": 0.1,
+      "cached_input_per_million": 0.01,
+      "output_per_million": 0.5,
+      "cache_write_30m_per_million": 0.125,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6-sol": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.2,
+      "output_per_million": 10.0,
+      "cache_write_30m_per_million": 2.5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6.3-astra": {
+      "input_per_million": 8,
+      "cached_input_per_million": 0.4,
+      "output_per_million": 40,
+      "cache_write_30m_per_million": 10,
+      "cache_write_12h_per_million": 20,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6.2-astra": {
+      "input_per_million": 8,
+      "cached_input_per_million": 0.4,
+      "output_per_million": 40,
+      "cache_write_30m_per_million": 10,
+      "cache_write_12h_per_million": 20,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6.2-sol": {
+      "input_per_million": 2,
+      "cached_input_per_million": 0.1,
+      "output_per_million": 10,
+      "cache_write_30m_per_million": 2.5,
+      "cache_write_12h_per_million": 5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gpt-6.1-sol": {
+      "input_per_million": 2,
+      "cached_input_per_million": 0.1,
+      "output_per_million": 10,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      },
+      "cache_write_30m_per_million": 2.5,
+      "cache_write_12h_per_million": 5
+    },
+    "deepseek-flash": {
+      "input_per_million": 0.15,
+      "cached_input_per_million": 0.003,
+      "output_per_million": 0.6,
+      "peak_schedule": "deepseek",
+      "peak_multiplier": 2
+    },
+    "deepseek-v4-pro": {
+      "input_per_million": 0.66,
+      "cached_input_per_million": 0.022,
+      "output_per_million": 1.98,
+      "peak_schedule": "deepseek",
+      "peak_multiplier": 2
+    },
+    "gpt-6.1-terra": {
+      "input_per_million": 1,
+      "cached_input_per_million": 0.05,
+      "output_per_million": 5,
+      "cache_write_30m_per_million": 1.25,
+      "cache_write_12h_per_million": 2.5,
+      "long_context": {
+        "above_input_tokens": 272000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gemini-4-neon": {
+      "input_per_million": 3.0,
+      "cached_input_per_million": 0.15,
+      "output_per_million": 15.0
+    },
+    "gemini-4-carbon": {
+      "input_per_million": 4.0,
+      "cached_input_per_million": 0.2,
+      "output_per_million": 20.0
+    },
+    "gemini-4-hydrogen": {
+      "input_per_million": 1.5,
+      "cached_input_per_million": 0.075,
+      "output_per_million": 7.5
+    },
+    "gemini-helium": {
+      "input_per_million": 1.5,
+      "cached_input_per_million": 0.075,
+      "output_per_million": 7.5
+    },
+    "gemini-3.8-flash": {
+      "input_per_million": 0.75,
+      "cached_input_per_million": 0.075,
+      "output_per_million": 3.75
+    },
+    "gemini-3.5-flash": {
+      "input_per_million": 1.5,
+      "cached_input_per_million": 0.15,
+      "output_per_million": 9.0
+    },
+    "gemini-3.5-flash-lite": {
+      "input_per_million": 0.3,
+      "cached_input_per_million": 0.03,
+      "output_per_million": 2.5
+    },
+    "gemini-3.1-pro": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.2,
+      "output_per_million": 12.0,
+      "long_context": {
+        "above_input_tokens": 200000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gemini-3-flash": {
+      "input_per_million": 0.5,
+      "cached_input_per_million": 0.05,
+      "output_per_million": 3.0
+    },
+    "gemini-2.5-pro": {
+      "input_per_million": 1.25,
+      "cached_input_per_million": 0.125,
+      "output_per_million": 10.0,
+      "long_context": {
+        "above_input_tokens": 200000,
+        "input_multiplier": 2,
+        "output_multiplier": 1.5
+      }
+    },
+    "gemini-2.5-flash": {
+      "input_per_million": 0.3,
+      "cached_input_per_million": 0.03,
+      "output_per_million": 2.5
+    },
+    "claude-fable-5-2": {
+      "input_per_million": 8.0,
+      "cached_input_per_million": 0.2,
+      "cache_write_5m_per_million": 10.0,
+      "cache_write_1h_per_million": 16.0,
+      "output_per_million": 40.0,
+      "fast_multiplier": 2.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-fable-5-1": {
+      "input_per_million": 10.0,
+      "cached_input_per_million": 0.25,
+      "cache_write_5m_per_million": 12.5,
+      "cache_write_1h_per_million": 20.0,
+      "output_per_million": 50.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-fable-5": {
+      "input_per_million": 10.0,
+      "cached_input_per_million": 1.0,
+      "cache_write_5m_per_million": 12.5,
+      "cache_write_1h_per_million": 20.0,
+      "output_per_million": 50.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-5-6": {
+      "input_per_million": 4.0,
+      "cached_input_per_million": 0.2,
+      "cache_write_5m_per_million": 5.0,
+      "cache_write_1h_per_million": 8.0,
+      "output_per_million": 20.0,
+      "fast_multiplier": 2.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-5-5": {
+      "input_per_million": 4.0,
+      "cached_input_per_million": 0.2,
+      "cache_write_5m_per_million": 5.0,
+      "cache_write_1h_per_million": 8.0,
+      "output_per_million": 20.0,
+      "fast_multiplier": 2.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-5": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "cache_write_5m_per_million": 6.25,
+      "cache_write_1h_per_million": 10.0,
+      "output_per_million": 25.0,
+      "fast_multiplier": 2.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-4-8": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "cache_write_5m_per_million": 6.25,
+      "cache_write_1h_per_million": 10.0,
+      "output_per_million": 25.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-4-7": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "cache_write_5m_per_million": 6.25,
+      "cache_write_1h_per_million": 10.0,
+      "output_per_million": 25.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-4-6": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "cache_write_5m_per_million": 6.25,
+      "cache_write_1h_per_million": 10.0,
+      "output_per_million": 25.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-opus-4-5": {
+      "input_per_million": 5.0,
+      "cached_input_per_million": 0.5,
+      "cache_write_5m_per_million": 6.25,
+      "cache_write_1h_per_million": 10.0,
+      "output_per_million": 25.0
+    },
+    "claude-opus-4-1": {
+      "input_per_million": 15.0,
+      "cached_input_per_million": 1.5,
+      "cache_write_5m_per_million": 18.75,
+      "cache_write_1h_per_million": 30.0,
+      "output_per_million": 75.0
+    },
+    "claude-opus-4": {
+      "input_per_million": 15.0,
+      "cached_input_per_million": 1.5,
+      "cache_write_5m_per_million": 18.75,
+      "cache_write_1h_per_million": 30.0,
+      "output_per_million": 75.0
+    },
+    "claude-sonnet-5-6": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.1,
+      "cache_write_5m_per_million": 2.5,
+      "cache_write_1h_per_million": 4.0,
+      "output_per_million": 10.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-sonnet-5-5": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.1,
+      "cache_write_5m_per_million": 2.5,
+      "cache_write_1h_per_million": 4.0,
+      "output_per_million": 10.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-sonnet-5": {
+      "input_per_million": 2.0,
+      "cached_input_per_million": 0.2,
+      "cache_write_5m_per_million": 2.5,
+      "cache_write_1h_per_million": 4.0,
+      "output_per_million": 10.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-sonnet-4-6": {
+      "input_per_million": 3.0,
+      "cached_input_per_million": 0.3,
+      "cache_write_5m_per_million": 3.75,
+      "cache_write_1h_per_million": 6.0,
+      "output_per_million": 15.0,
+      "us_inference_multiplier": 1.1
+    },
+    "claude-sonnet-4-5": {
+      "input_per_million": 3.0,
+      "cached_input_per_million": 0.3,
+      "cache_write_5m_per_million": 3.75,
+      "cache_write_1h_per_million": 6.0,
+      "output_per_million": 15.0
+    },
+    "claude-sonnet-4": {
+      "input_per_million": 3.0,
+      "cached_input_per_million": 0.3,
+      "cache_write_5m_per_million": 3.75,
+      "cache_write_1h_per_million": 6.0,
+      "output_per_million": 15.0
+    },
+    "claude-haiku-5-5": {
+      "input_per_million": 0.1,
+      "cached_input_per_million": 0.01,
+      "cache_write_5m_per_million": 0.125,
+      "cache_write_1h_per_million": 0.2,
+      "output_per_million": 0.5,
+      "long_context": {
+        "above_input_tokens": 100000,
+        "input_multiplier": 5.0,
+        "output_multiplier": 5.0
+      },
+      "us_inference_multiplier": 1.1
+    },
+    "claude-haiku-4-5": {
+      "input_per_million": 1.0,
+      "cached_input_per_million": 0.1,
+      "cache_write_5m_per_million": 1.25,
+      "cache_write_1h_per_million": 2.0,
+      "output_per_million": 5.0
+    }
+  },
+  "schedules": {
+    "deepseek": {
+      "utc_peak_hours": [
+        [
+          1,
+          4
+        ],
+        [
+          6,
+          10
+        ]
+      ],
+      "weekdays_only": true,
+      "holiday_timezone_offset_hours": 8,
+      "holiday_years": [
+        2026,
+        2027
+      ],
+      "holiday_ranges": [
+        [
+          "2026-01-01",
+          "2026-01-03"
+        ],
+        [
+          "2026-02-15",
+          "2026-02-23"
+        ],
+        [
+          "2026-04-04",
+          "2026-04-06"
+        ],
+        [
+          "2026-05-01",
+          "2026-05-05"
+        ],
+        [
+          "2026-06-19",
+          "2026-06-21"
+        ],
+        [
+          "2026-09-25",
+          "2026-09-27"
+        ],
+        [
+          "2026-10-01",
+          "2026-10-07"
+        ],
+        ["2027-01-01", "2027-01-03"],
+        ["2027-02-05", "2027-02-13"],
+        ["2027-04-03", "2027-04-05"],
+        ["2027-05-01", "2027-05-05"],
+        ["2027-06-09", "2027-06-09"],
+        ["2027-09-15", "2027-09-15"],
+        ["2027-10-01", "2027-10-07"]
+      ],
+      "holiday_source_2027": "https://gaj.wuhan.gov.cn/jmzx/gwyxx/202611/t20261106_2875651.html",
+      "holiday_source": "https://www.gov.cn/zhengce/content/202511/content_7047090.htm"
+    }
+  }
+}
