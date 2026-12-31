@@ -192,6 +192,6 @@ fn render_screenshots() {
         let mut state = HudState::default();
         state.level = level;
         state.client_order = view.configured_clients.clone();
-        write_png(&gfx, views::build(&view, &state, &cfg, now, None).root, &docs.join(name)).unwrap();
+        write_png(&gfx, views::build(&view, &state, &cfg, now, None, None).root, &docs.join(name)).unwrap();
     }
 }

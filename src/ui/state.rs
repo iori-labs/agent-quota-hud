@@ -3,11 +3,267 @@
 //! with step-by-step auto-collapse (L3 -> L2 -> L1), layered pinning, and debounced
 //! activity-based client ordering.
 
-use crate::config::Config;
+use crate::config::{Config, DockEdge};
 use crate::engine::{Source, TaskView, View};
 
 const ORDER_DEBOUNCE_MS: i64 = 5_000;
 const FADE_HINT_WINDOW_MS: i64 = 2_500;
+pub const DOCK_ZONE_DIP: f32 = 80.0;
+pub const DOCK_SLIDE_MS: f32 = 180.0;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PxRect {
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
+}
+
+/// Returns which dockable edge (`Top` or `Right`) the L1 card is close enough to,
+/// or `None` when the card sits away from both the top and right edges of `work`.
+pub fn detect_eligible_edge(
+    card: PxRect,
+    work: PxRect,
+    zone_px: i32,
+    current_edge: DockEdge,
+    auto_hide_enabled: bool,
+) -> Option<DockEdge> {
+    let zone = zone_px.max(1);
+    let dist_top = card.top - work.top;
+    let dist_right = work.right - card.right;
+    let near_top = dist_top <= zone;
+    let near_right = dist_right <= zone;
+
+    match (near_top, near_right) {
+        (false, false) => None,
+        (true, false) => Some(DockEdge::Top),
+        (false, true) => Some(DockEdge::Right),
+        (true, true) => {
+            let dt = dist_top.max(0);
+            let dr = dist_right.max(0);
+            if auto_hide_enabled {
+                // Keep the existing docked edge in the top-right corner unless clearly dragged to the other edge.
+                let switch_threshold = zone / 4;
+                match current_edge {
+                    DockEdge::Top if dr + switch_threshold < dt => Some(DockEdge::Right),
+                    DockEdge::Right if dt + switch_threshold < dr => Some(DockEdge::Top),
+                    _ => Some(current_edge),
+                }
+            } else if dt <= dr {
+                Some(DockEdge::Top)
+            } else {
+                Some(DockEdge::Right)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DockPhase {
+    /// Auto-hide disabled; card stays on desktop normally.
+    Pinned,
+    /// Auto-hide enabled and card is currently slid out and visible.
+    Expanded,
+    /// Auto-hide enabled and card is sliding in or out along `edge`.
+    /// When `forced` is true (user explicitly clicked "缩进"), cursor resting on the card does not interrupt the slide-in.
+    Sliding { expanding: bool, started_ms: i64, from: f32, forced: bool },
+    /// Auto-hide enabled and collapsed to a thin edge sensor strip.
+    Collapsed,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DockPollInput {
+    pub auto_hide: bool,
+    pub animate: bool,
+    pub expand_delay_ms: u64,
+    pub collapse_delay_ms: u64,
+    pub on_strip: bool,
+    pub on_card: bool,
+    pub hud_expanded: bool,
+    pub dragging: bool,
+    pub menu_open: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DockPollAction {
+    None,
+    StartExpand,
+    StartCollapse,
+    ReachedExpanded,
+    ReachedCollapsed,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct DockState {
+    pub edge: DockEdge,
+    pub phase: DockPhase,
+    /// Prevents immediate re-pop right after collapsing while the cursor still rests on the strip.
+    pub wait_cursor_leave_strip: bool,
+    pub hover_strip_since_ms: Option<i64>,
+    pub leave_card_since_ms: Option<i64>,
+}
+
+impl Default for DockState {
+    fn default() -> Self {
+        Self::new(DockEdge::Top, false)
+    }
+}
+
+fn dock_ease_out(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    1.0 - (1.0 - t).powi(3)
+}
+
+impl DockState {
+    pub fn new(edge: DockEdge, auto_hide: bool) -> Self {
+        Self {
+            edge,
+            phase: if auto_hide { DockPhase::Collapsed } else { DockPhase::Pinned },
+            wait_cursor_leave_strip: false,
+            hover_strip_since_ms: None,
+            leave_card_since_ms: None,
+        }
+    }
+
+    pub fn is_collapsed(&self) -> bool {
+        matches!(self.phase, DockPhase::Collapsed)
+    }
+
+    pub fn is_sliding(&self) -> bool {
+        matches!(self.phase, DockPhase::Sliding { .. })
+    }
+
+    pub fn disable(&mut self) {
+        self.phase = DockPhase::Pinned;
+        self.wait_cursor_leave_strip = false;
+        self.hover_strip_since_ms = None;
+        self.leave_card_since_ms = None;
+    }
+
+    pub fn current_reveal(&self, now_ms: i64) -> f32 {
+        match self.phase {
+            DockPhase::Pinned | DockPhase::Expanded => 1.0,
+            DockPhase::Collapsed => 0.0,
+            DockPhase::Sliding { expanding, started_ms, from, .. } => {
+                let target = if expanding { 1.0 } else { 0.0 };
+                let t = ((now_ms.saturating_sub(started_ms)) as f32 / DOCK_SLIDE_MS).clamp(0.0, 1.0);
+                (from + (target - from) * dock_ease_out(t)).clamp(0.0, 1.0)
+            }
+        }
+    }
+
+    /// Starts sliding out (`expanding = true`) or in (`expanding = false`).
+    /// When `forced = true` (explicit user click on "缩进"), the slide-in completes even while the cursor is still on the card.
+    pub fn begin_slide(&mut self, expanding: bool, now_ms: i64, animate: bool, forced: bool) -> DockPollAction {
+        let from = self.current_reveal(now_ms);
+        self.hover_strip_since_ms = None;
+        self.leave_card_since_ms = None;
+        if expanding {
+            self.wait_cursor_leave_strip = false;
+        }
+        if !animate {
+            if expanding {
+                self.phase = DockPhase::Expanded;
+                return DockPollAction::ReachedExpanded;
+            } else {
+                self.phase = DockPhase::Collapsed;
+                self.wait_cursor_leave_strip = true;
+                return DockPollAction::ReachedCollapsed;
+            }
+        }
+        self.phase = DockPhase::Sliding { expanding, started_ms: now_ms, from, forced: !expanding && forced };
+        if expanding {
+            DockPollAction::StartExpand
+        } else {
+            DockPollAction::StartCollapse
+        }
+    }
+
+    /// Advances an active slide animation and returns whether it just finished.
+    pub fn step_slide(&mut self, now_ms: i64) -> Option<bool> {
+        let DockPhase::Sliding { expanding, started_ms, .. } = self.phase else {
+            return None;
+        };
+        if (now_ms.saturating_sub(started_ms) as f32) >= DOCK_SLIDE_MS {
+            if expanding {
+                self.phase = DockPhase::Expanded;
+                self.leave_card_since_ms = None;
+                return Some(true);
+            } else {
+                self.phase = DockPhase::Collapsed;
+                self.wait_cursor_leave_strip = true;
+                self.hover_strip_since_ms = None;
+                return Some(false);
+            }
+        }
+        None
+    }
+
+    /// Polls cursor/UI state to drive auto-hide expand & collapse transitions.
+    pub fn poll(&mut self, now_ms: i64, input: DockPollInput) -> DockPollAction {
+        if !input.auto_hide {
+            self.disable();
+            return DockPollAction::None;
+        }
+        if input.dragging || input.menu_open {
+            self.hover_strip_since_ms = None;
+            self.leave_card_since_ms = None;
+            return DockPollAction::None;
+        }
+
+        match self.phase {
+            DockPhase::Pinned => {
+                self.phase = DockPhase::Expanded;
+                self.leave_card_since_ms = None;
+                DockPollAction::None
+            }
+            DockPhase::Collapsed => {
+                if !input.on_strip {
+                    self.wait_cursor_leave_strip = false;
+                    self.hover_strip_since_ms = None;
+                    return DockPollAction::None;
+                }
+                if self.wait_cursor_leave_strip {
+                    return DockPollAction::None;
+                }
+                let start = *self.hover_strip_since_ms.get_or_insert(now_ms);
+                if now_ms.saturating_sub(start) >= input.expand_delay_ms as i64 {
+                    self.begin_slide(true, now_ms, input.animate, false)
+                } else {
+                    DockPollAction::None
+                }
+            }
+            DockPhase::Sliding { expanding, forced, .. } => {
+                if !expanding && !forced && (input.on_card || input.on_strip || input.hud_expanded) {
+                    return self.begin_slide(true, now_ms, input.animate, false);
+                }
+                if let Some(expanded) = self.step_slide(now_ms) {
+                    if expanded {
+                        DockPollAction::ReachedExpanded
+                    } else {
+                        DockPollAction::ReachedCollapsed
+                    }
+                } else {
+                    DockPollAction::None
+                }
+            }
+            DockPhase::Expanded => {
+                // Never auto-hide while L2/L3 is expanded (let L3 -> L2 -> L1 step-back finish first,
+                // and respect L2/L3 pin forever).
+                if input.on_card || input.hud_expanded {
+                    self.leave_card_since_ms = None;
+                    return DockPollAction::None;
+                }
+                let start = *self.leave_card_since_ms.get_or_insert(now_ms);
+                if now_ms.saturating_sub(start) >= input.collapse_delay_ms as i64 {
+                    self.begin_slide(false, now_ms, input.animate, false)
+                } else {
+                    DockPollAction::None
+                }
+            }
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Scope {
@@ -576,5 +832,117 @@ mod tests {
         };
         assert!(st.sync_with_view(&subset, 10_200));
         assert_eq!(st.client_order, vec![Source::Antigravity, Source::Codex]);
+    }
+
+    #[test]
+    fn dock_edge_detection_supports_top_right_corner_and_center() {
+        let work = PxRect { left: 0, top: 0, right: 1920, bottom: 1040 };
+        let zone = 80;
+
+        // Top middle -> Top
+        let top_card = PxRect { left: 700, top: 12, right: 1124, bottom: 160 };
+        assert_eq!(detect_eligible_edge(top_card, work, zone, DockEdge::Top, false), Some(DockEdge::Top));
+
+        // Right middle -> Right
+        let right_card = PxRect { left: 1470, top: 380, right: 1894, bottom: 528 };
+        assert_eq!(detect_eligible_edge(right_card, work, zone, DockEdge::Top, false), Some(DockEdge::Right));
+
+        // Center / left / bottom -> None
+        let center_card = PxRect { left: 500, top: 400, right: 924, bottom: 548 };
+        assert_eq!(detect_eligible_edge(center_card, work, zone, DockEdge::Top, false), None);
+        let bottom_left = PxRect { left: 10, top: 880, right: 434, bottom: 1028 };
+        assert_eq!(detect_eligible_edge(bottom_left, work, zone, DockEdge::Right, false), None);
+
+        // Top-right corner: closer to right picks Right when auto-hide disabled
+        let tr_closer_right = PxRect { left: 1490, top: 40, right: 1914, bottom: 188 };
+        assert_eq!(detect_eligible_edge(tr_closer_right, work, zone, DockEdge::Top, false), Some(DockEdge::Right));
+        // Closer to top picks Top
+        let tr_closer_top = PxRect { left: 1450, top: 5, right: 1874, bottom: 153 };
+        assert_eq!(detect_eligible_edge(tr_closer_top, work, zone, DockEdge::Right, false), Some(DockEdge::Top));
+        // When already auto-hidden on Top, mild proximity to Right preserves Top
+        let tr_mild = PxRect { left: 1470, top: 20, right: 1894, bottom: 168 };
+        assert_eq!(detect_eligible_edge(tr_mild, work, zone, DockEdge::Top, true), Some(DockEdge::Top));
+    }
+
+    #[test]
+    fn dock_state_prevents_bounce_and_respects_delays_and_l2_expansion() {
+        let mut dock = DockState::new(DockEdge::Right, true);
+        dock.wait_cursor_leave_strip = true;
+
+        let base = DockPollInput {
+            auto_hide: true,
+            animate: true,
+            expand_delay_ms: 150,
+            collapse_delay_ms: 600,
+            on_strip: true,
+            on_card: false,
+            hud_expanded: false,
+            dragging: false,
+            menu_open: false,
+        };
+
+        // Cursor still sitting on strip right after collapse must NOT immediately bounce back out.
+        assert_eq!(dock.poll(1_000, base), DockPollAction::None);
+        assert_eq!(dock.poll(2_000, base), DockPollAction::None);
+        assert!(dock.is_collapsed());
+
+        // Cursor leaves strip -> clears guard.
+        assert_eq!(dock.poll(2_100, DockPollInput { on_strip: false, ..base }), DockPollAction::None);
+        assert!(!dock.wait_cursor_leave_strip);
+
+        // Cursor enters strip -> waits 150ms then starts expanding.
+        assert_eq!(dock.poll(2_200, base), DockPollAction::None);
+        assert_eq!(dock.poll(2_300, base), DockPollAction::None);
+        assert_eq!(dock.poll(2_350, base), DockPollAction::StartExpand);
+        assert!(dock.is_sliding());
+
+        // Slide finishes after 180ms -> Expanded.
+        assert_eq!(dock.poll(2_530, DockPollInput { on_card: true, ..base }), DockPollAction::ReachedExpanded);
+        assert_eq!(dock.phase, DockPhase::Expanded);
+
+        // While L2/L3 is expanded, even if cursor leaves card, dock MUST NOT auto-hide.
+        assert_eq!(
+            dock.poll(3_000, DockPollInput { on_strip: false, on_card: false, hud_expanded: true, ..base }),
+            DockPollAction::None
+        );
+        assert_eq!(
+            dock.poll(9_000, DockPollInput { on_strip: false, on_card: false, hud_expanded: true, ..base }),
+            DockPollAction::None
+        );
+        assert_eq!(dock.phase, DockPhase::Expanded);
+
+        // Once back to L1 and cursor away, waits 600ms then slides back in.
+        assert_eq!(
+            dock.poll(9_100, DockPollInput { on_strip: false, on_card: false, hud_expanded: false, ..base }),
+            DockPollAction::None
+        );
+        assert_eq!(
+            dock.poll(9_650, DockPollInput { on_strip: false, on_card: false, hud_expanded: false, ..base }),
+            DockPollAction::None
+        );
+        assert_eq!(
+            dock.poll(9_700, DockPollInput { on_strip: false, on_card: false, hud_expanded: false, ..base }),
+            DockPollAction::StartCollapse
+        );
+
+        // Re-entering card mid-collapse immediately reverses to expand.
+        assert_eq!(
+            dock.poll(9_750, DockPollInput { on_strip: false, on_card: true, hud_expanded: false, ..base }),
+            DockPollAction::StartExpand
+        );
+
+        // Forced collapse (explicit click on "缩进") completes even while cursor stays on the card.
+        dock.phase = DockPhase::Expanded;
+        assert_eq!(dock.begin_slide(false, 10_000, true, true), DockPollAction::StartCollapse);
+        assert_eq!(
+            dock.poll(10_050, DockPollInput { on_strip: false, on_card: true, hud_expanded: false, ..base }),
+            DockPollAction::None
+        );
+        assert_eq!(
+            dock.poll(10_200, DockPollInput { on_strip: false, on_card: true, hud_expanded: false, ..base }),
+            DockPollAction::ReachedCollapsed
+        );
+        assert!(dock.is_collapsed());
+        assert!(dock.wait_cursor_leave_strip);
     }
 }

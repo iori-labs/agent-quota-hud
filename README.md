@@ -23,6 +23,7 @@ This is an unofficial tool. It is not affiliated with or endorsed by OpenAI, Goo
 - Adds up tokens, estimated API cost and cache hit rate for today and for the current quota week, the calendar week or a date range.
 - Shows a task's model, context use, speed, tokens and estimated cost.
 - Folds back from details to overview to card after the mouse leaves. Pin a level to keep it open.
+- Hides at the top or right edge of the screen if you want it out of the way. Drag the card near that edge and click 缩进; it slides back out when you point at the thin strip it leaves. Click 不缩进, or drag the card away from the edge, to turn this off.
 
 Costs are estimates from public API list prices. They are not what your subscription charges.
 
@@ -32,7 +33,7 @@ Download the zip from the [Releases](../../releases) page, unpack it into a fold
 
 If you [build it yourself](#build), `scripts\deploy.ps1` copies the program to `%LOCALAPPDATA%\AgentQuotaHUD\bin` and starts it.
 
-Right-click the card or the tray icon for the menu, which includes start at sign-in (开机自动启动, off by default), always on top (始终置顶), lock position (锁定卡片位置) and quit (退出).
+Right-click the card or the tray icon for the menu, which includes hide at the screen edge (贴边自动缩进), start at sign-in (开机自动启动, off by default), always on top (始终置顶), lock position (锁定卡片位置) and quit (退出).
 
 ## Requirements for each client
 

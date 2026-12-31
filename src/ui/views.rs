@@ -7,7 +7,7 @@ use super::finish::Finish;
 use super::gfx::FontKey;
 use super::layout::{Align, El, HoverStyle, IconFit, Len, Paint, Th};
 use super::state::{ClientActivity, GrowDir, HudState, Level, Scope, client_activity, sorted_tasks};
-use crate::config::{Config, PeriodMode};
+use crate::config::{Config, DockEdge, PeriodMode};
 use crate::engine::account_stats::{AccountSummaryView, ClientStatsView, CycleTotals, sum_daily_range};
 use crate::engine::{Source, TaskView, View};
 use crate::format;
@@ -30,11 +30,16 @@ const ICON_BACK: &str = "M8.8,2.8 L4.6,7.0 L8.8,11.2";
 const ICON_CHEVRON_R: &str = "M5.2,3.2 L8.8,7.0 L5.2,10.8";
 const ICON_OPEN_EXT: &str = "M2.2,4.8 L2.2,11.4 L8.8,11.4 M6.0,2.2 L11.4,2.2 L11.4,7.6 M11.0,2.6 L5.4,8.2";
 const ICON_HIDE: &str = "M3.2,3.2 L10.8,10.8 M10.8,3.2 L3.2,10.8";
+const ICON_DOCK_TOP_HIDE: &str = "M2.2,2.4 L11.8,2.4 M7.0,11.6 L7.0,4.6 M4.2,7.2 L7.0,4.4 L9.8,7.2";
+const ICON_DOCK_TOP_PIN: &str = "M2.2,2.4 L11.8,2.4 M7.0,4.4 L7.0,11.4 M4.2,8.8 L7.0,11.6 L9.8,8.8";
+const ICON_DOCK_RIGHT_HIDE: &str = "M11.6,2.2 L11.6,11.8 M2.4,7.0 L9.4,7.0 M6.8,4.2 L9.6,7.0 L6.8,9.8";
+const ICON_DOCK_RIGHT_PIN: &str = "M11.6,2.2 L11.6,11.8 M9.6,7.0 L2.6,7.0 M5.2,4.2 L2.4,7.0 L5.2,9.8";
 
 // Hit-test element IDs
 pub const ID_SHELL: u32 = 1;
 pub const ID_L1_HANDLE: u32 = 2;
 pub const ID_DRAG_GRIP: u32 = 3;
+pub const ID_BTN_AUTO_HIDE: u32 = 4;
 pub const ID_L1_CODEX: u32 = 10;
 pub const ID_L1_ANTIGRAVITY: u32 = 11;
 pub const ID_L1_CLAUDE: u32 = 12;
@@ -288,11 +293,12 @@ pub fn build(
     cfg: &Config,
     now: i64,
     countdown_fraction: Option<f32>,
+    dock_button: Option<(DockEdge, bool)>,
 ) -> BuiltHud {
     let mut task_row_keys = HashMap::new();
     let mut l2_max_scroll = 0usize;
 
-    let l1_section = build_l1_section(view, state, cfg, now);
+    let l1_section = build_l1_section(view, state, cfg, now, dock_button);
     let expanded_section = match &state.level {
         Level::L1 => None,
         Level::L2 { scope } => {
@@ -340,6 +346,58 @@ pub fn build(
     BuiltHud { root, task_row_keys, l2_max_scroll }
 }
 
+/// Thin RDP-style edge sensor strip shown while auto-hidden at the top or right screen edge.
+pub fn build_sensor_strip(view: &View, edge: DockEdge, length_dip: f32, thickness_dip: f32) -> El {
+    let indicator = if view.paused {
+        Color::argb(175, 102, 112, 133)
+    } else if view.tasks.iter().any(|t| t.status == "waiting") {
+        color_warn()
+    } else if view.tasks.iter().any(|t| matches!(t.status, "active" | "listening")) {
+        color_healthy()
+    } else if view.tasks.iter().any(|t| t.status == "sleeping") {
+        color_sleep()
+    } else {
+        Color::argb(205, 10, 132, 255)
+    };
+
+    let bg = Paint::Solid(Color::argb(232, 247, 248, 250));
+    let stroke = Paint::Solid(Color::argb(78, 17, 24, 39));
+    let bar_thickness = (thickness_dip - 1.5).max(2.0);
+
+    match edge {
+        DockEdge::Top => {
+            let accent_w = (length_dip * 0.34).clamp(36.0, 68.0);
+            El::border(bg, stroke, 0.75, 2.5)
+                .w(length_dip)
+                .h(thickness_dip)
+                .id(ID_SHELL)
+                .hand()
+                .child(
+                    El::border(Paint::Solid(indicator), Paint::None, 0.0, 1.5)
+                        .w(accent_w)
+                        .h(bar_thickness)
+                        .ha(Align::Center)
+                        .va(Align::Center),
+                )
+        }
+        DockEdge::Right => {
+            let accent_h = (length_dip * 0.36).clamp(32.0, 56.0);
+            El::border(bg, stroke, 0.75, 2.5)
+                .w(thickness_dip)
+                .h(length_dip)
+                .id(ID_SHELL)
+                .hand()
+                .child(
+                    El::border(Paint::Solid(indicator), Paint::None, 0.0, 1.5)
+                        .w(bar_thickness)
+                        .h(accent_h)
+                        .ha(Align::Center)
+                        .va(Align::Center),
+                )
+        }
+    }
+}
+
 fn divider() -> El {
     El::border(Paint::Solid(divider_color()), Paint::None, 0.0, 0.0)
         .h(1.0)
@@ -372,11 +430,35 @@ fn build_countdown_line(fraction: f32, is_l3: bool) -> El {
 
 // ========================================================================= L1
 
-fn build_l1_section(view: &View, state: &HudState, cfg: &Config, now: i64) -> El {
+fn build_l1_section(
+    view: &View,
+    state: &HudState,
+    cfg: &Config,
+    now: i64,
+    dock_button: Option<(DockEdge, bool)>,
+) -> El {
     let mut col = El::vstack();
 
-    // Subtle 3-dot drag affordance at the top of L1 (cursor switches to IDC_SIZEALL on hover).
-    if !cfg.lock_position {
+    // Top micro-bar: subtle 3-dot drag affordance + RDP-style dock toggle when near top/right edge.
+    if let Some((edge, active)) = dock_button {
+        let mut bar_grid = El::grid(vec![Len::Star(1.0), Len::Auto, Len::Star(1.0)], vec![Len::Auto]);
+        if !cfg.lock_position {
+            let dot_c = Color::argb(95, 102, 112, 133);
+            let dots = El::hstack()
+                .ha(Align::Center)
+                .va(Align::Center)
+                .child(El::ellipse(Paint::Solid(dot_c), 3.0))
+                .child(El::ellipse(Paint::Solid(dot_c), 3.0).m(Th::new(4.0, 0.0, 0.0, 0.0)))
+                .child(El::ellipse(Paint::Solid(dot_c), 3.0).m(Th::new(4.0, 0.0, 0.0, 0.0)));
+            bar_grid.push(dots.at(0, 1));
+        }
+        bar_grid.push(build_dock_toggle_button(edge, active).ha(Align::End).va(Align::Center).at(0, 2));
+        let top_bar = El::border(Paint::None, Paint::None, 0.0, 6.0)
+            .m(Th::new(0.0, 0.0, 0.0, 5.0))
+            .id(ID_DRAG_GRIP)
+            .child(bar_grid);
+        col.push(top_bar);
+    } else if !cfg.lock_position {
         let dot_c = Color::argb(95, 102, 112, 133);
         let dots = El::hstack()
             .ha(Align::Center)
@@ -426,6 +508,35 @@ fn build_l1_section(view: &View, state: &HudState, cfg: &Config, now: i64) -> El
         );
     col.push(handle);
     col
+}
+
+fn build_dock_toggle_button(edge: DockEdge, active: bool) -> El {
+    let (icon_path, label) = match (edge, active) {
+        (DockEdge::Top, false) => (ICON_DOCK_TOP_HIDE, "缩进"),
+        (DockEdge::Top, true) => (ICON_DOCK_TOP_PIN, "不缩进"),
+        (DockEdge::Right, false) => (ICON_DOCK_RIGHT_HIDE, "缩进"),
+        (DockEdge::Right, true) => (ICON_DOCK_RIGHT_PIN, "不缩进"),
+    };
+    let (bg, stroke, fg) = if active {
+        (
+            Paint::Solid(Color::argb(26, 10, 132, 255)),
+            Paint::Solid(Color::argb(105, 10, 132, 255)),
+            color_accent(),
+        )
+    } else {
+        (Paint::Solid(bg_sub()), Paint::Solid(stroke_subtle()), text_secondary())
+    };
+    El::border(bg, stroke, 1.0, 7.0)
+        .p(Th::new(7.0, 2.0, 7.0, 2.0))
+        .id(ID_BTN_AUTO_HIDE)
+        .hand()
+        .hover(hover_btn())
+        .child(
+            El::hstack()
+                .va(Align::Center)
+                .child(El::icon(icon_path, Paint::Solid(fg), Paint::None, 1.4, IconFit::Uniform, 11.0, 11.0))
+                .child(El::text(label, font(11.2, 600), Paint::Solid(fg)).m(Th::new(4.0, 0.0, 0.0, 0.0))),
+        )
 }
 
 fn build_l1_row(view: &View, state: &HudState, cfg: &Config, source: Source, now: i64) -> El {

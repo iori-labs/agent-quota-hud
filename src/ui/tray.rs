@@ -21,6 +21,7 @@ pub enum MenuCommand {
     ToggleAutostart = 109,
     OpenConfig = 110,
     TogglePause = 111,
+    ToggleAutoHide = 112,
     PresetFast = 120,
     PresetStandard = 121,
     PresetSlow = 122,
@@ -46,6 +47,7 @@ impl MenuCommand {
             ToggleAutostart,
             OpenConfig,
             TogglePause,
+            ToggleAutoHide,
             PresetFast,
             PresetStandard,
             PresetSlow,
@@ -66,6 +68,8 @@ pub struct MenuState {
     pub expanded: bool,
     pub pinned: bool,
     pub lock_position: bool,
+    pub auto_hide: bool,
+    pub dock_edge: crate::config::DockEdge,
     pub always_on_top: bool,
     pub show_l1_dots: bool,
     pub autostart: bool,
@@ -212,6 +216,13 @@ pub fn show_menu(owner: HWND, state: &MenuState, at: POINT) -> Option<MenuComman
         append(sub, MenuCommand::PresetNever as u32, "关闭自动折叠", state.l3_secs == 0 && state.l2_secs == 0, true);
         let _ = AppendMenuW(menu, MF_POPUP, sub.0 as usize, &HSTRING::from("自动折叠节奏"));
 
+        append(
+            menu,
+            MenuCommand::ToggleAutoHide as u32,
+            &format!("贴边自动缩进 ({})", state.dock_edge.label()),
+            state.auto_hide,
+            true,
+        );
         append(menu, MenuCommand::ToggleLockPosition as u32, "锁定卡片位置", state.lock_position, true);
         append(menu, MenuCommand::ToggleTopmost as u32, "始终置顶", state.always_on_top, true);
         append(menu, MenuCommand::ToggleL1Dots as u32, "L1 显示活跃色点", state.show_l1_dots, true);

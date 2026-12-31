@@ -21,6 +21,14 @@ fn ease_out_cubic(t: f32) -> f32 {
     1.0 - (1.0 - t).powi(3)
 }
 
+#[derive(Clone, Copy, Debug)]
+pub enum EdgeSlide {
+    /// Slides vertically out of / into `edge_px` (monitor work-area top) without ever crossing above `edge_px`.
+    Top { reveal: f32, inset_dip: f32, edge_px: i32 },
+    /// Slides horizontally out of / into `edge_px` (monitor work-area right) without ever crossing right of `edge_px`.
+    Right { reveal: f32, inset_dip: f32, edge_px: i32 },
+}
+
 #[derive(Clone, Copy)]
 struct HeightTransition {
     from_h: f32,
@@ -49,6 +57,7 @@ pub struct Surface {
     pub pos: (i32, i32),
     pub alpha: u8,
     pub visible: bool,
+    pub edge_slide: Option<EdgeSlide>,
     transition: Option<HeightTransition>,
     visual_pos: (i32, i32),
 }
@@ -104,6 +113,7 @@ impl Surface {
                 pos: (0, 0),
                 alpha: 255,
                 visible: false,
+                edge_slide: None,
                 transition: None,
                 visual_pos: (0, 0),
             })
@@ -166,28 +176,48 @@ impl Surface {
 
     pub fn hit(&self, x: f32, y: f32) -> Option<(u32, Option<String>, bool, Rect)> {
         let root = self.root.as_ref()?;
-        let y_adj = if let Some(t) = self.transition {
+        let (x_adj, y_adj) = if let Some(slide) = self.edge_slide {
+            match slide {
+                EdgeSlide::Top { reveal, inset_dip, .. } => {
+                    let r = reveal.clamp(0.0, 1.0);
+                    let shell_h = (self.size.1 - 2.0 * inset_dip).max(1.0);
+                    let visible_shell_h = (shell_h * r).max(2.0 / self.scale);
+                    let shift_y = visible_shell_h - (self.size.1 - inset_dip);
+                    (x, y - shift_y)
+                }
+                EdgeSlide::Right { reveal, inset_dip, .. } => {
+                    let r = reveal.clamp(0.0, 1.0);
+                    let shift_x = inset_dip * r - inset_dip;
+                    (x - shift_x, y)
+                }
+            }
+        } else if let Some(t) = self.transition {
             if t.anchor_bottom {
-                y + (self.size.1 - t.current_h)
+                (x, y + (self.size.1 - t.current_h))
             } else {
-                y
+                (x, y)
             }
         } else {
-            y
+            (x, y)
         };
-        super::layout::hit(root, x, y_adj)
+        super::layout::hit(root, x_adj, y_adj)
     }
 
     fn ensure_buffer(&mut self, w: i32, h: i32) -> bool {
-        let capacity = if let Some(t) = self.transition {
+        let capacity = if self.edge_slide.is_some() {
+            let full_w = (self.size.0 * self.scale).ceil().max(w as f32) as i32;
+            let full_h = (self.size.1 * self.scale).ceil().max(h as f32) as i32;
+            (full_w, full_h)
+        } else if let Some(t) = self.transition {
             let max_h = (self.size.1.max(t.from_h) * self.scale).ceil().max(h as f32) as i32;
             (w, max_h)
         } else {
             (w, h)
         };
+        let reuse_larger = self.transition.is_some() || self.edge_slide.is_some();
         if !self.dib.is_invalid()
             && (self.buffer_size == capacity
-                || (self.transition.is_some() && self.buffer_size.0 >= capacity.0 && self.buffer_size.1 >= capacity.1))
+                || (reuse_larger && self.buffer_size.0 >= capacity.0 && self.buffer_size.1 >= capacity.1))
         {
             self.px = (w, h);
             return true;
@@ -227,38 +257,69 @@ impl Surface {
         self.painter.motion.begin(now, self.animate);
         let Some(root) = self.root.take() else { return };
 
+        let mut draw_w_dip = self.size.0;
         let mut draw_h_dip = self.size.1;
+        let mut left_px = self.pos.0;
         let mut top_px = self.pos.1;
+        let mut shift_x_dip = 0.0f32;
         let mut shift_y_dip = 0.0f32;
-        let mut clip_transition = false;
+        let mut clip_bounds = false;
+        let (w, h);
 
-        if let Some(mut tr) = self.transition {
-            let elapsed_ms = now.saturating_duration_since(tr.started).as_secs_f32() * 1000.0;
-            let raw_t = (elapsed_ms / TRANSITION_MS).clamp(0.0, 1.0);
-            let k = ease_out_cubic(raw_t);
-            draw_h_dip = (tr.from_h + (self.size.1 - tr.from_h) * k).max(1.0);
-            let y_f = tr.from_y + (self.pos.1 as f32 - tr.from_y) * k;
-            top_px = y_f.round() as i32;
-            tr.current_h = draw_h_dip;
-            tr.current_y = y_f;
-            if tr.anchor_bottom {
-                shift_y_dip = draw_h_dip - self.size.1;
+        if let Some(slide) = self.edge_slide {
+            self.transition = None;
+            match slide {
+                EdgeSlide::Top { reveal, inset_dip, edge_px } => {
+                    let r = reveal.clamp(0.0, 1.0);
+                    let shell_h = (self.size.1 - 2.0 * inset_dip).max(1.0);
+                    let visible_shell_h = (shell_h * r).max(2.0 / self.scale);
+                    draw_h_dip = visible_shell_h + inset_dip * r;
+                    shift_y_dip = visible_shell_h - (self.size.1 - inset_dip);
+                    top_px = edge_px;
+                    w = (draw_w_dip * self.scale).ceil().max(1.0) as i32;
+                    h = (draw_h_dip * self.scale).ceil().max(1.0) as i32;
+                }
+                EdgeSlide::Right { reveal, inset_dip, edge_px } => {
+                    let r = reveal.clamp(0.0, 1.0);
+                    let shell_w = (self.size.0 - 2.0 * inset_dip).max(1.0);
+                    let visible_shell_w = (shell_w * r).max(2.0 / self.scale);
+                    let left_shadow = inset_dip * r;
+                    draw_w_dip = left_shadow + visible_shell_w;
+                    shift_x_dip = left_shadow - inset_dip;
+                    w = (draw_w_dip * self.scale).ceil().max(1.0) as i32;
+                    h = (draw_h_dip * self.scale).ceil().max(1.0) as i32;
+                    left_px = edge_px - w;
+                }
             }
-            clip_transition = true;
-            if raw_t >= 1.0 {
-                self.transition = None;
-                draw_h_dip = self.size.1;
-                top_px = self.pos.1;
-                shift_y_dip = 0.0;
-                clip_transition = false;
-            } else {
-                self.transition = Some(tr);
+            clip_bounds = true;
+        } else {
+            if let Some(mut tr) = self.transition {
+                let elapsed_ms = now.saturating_duration_since(tr.started).as_secs_f32() * 1000.0;
+                let raw_t = (elapsed_ms / TRANSITION_MS).clamp(0.0, 1.0);
+                let k = ease_out_cubic(raw_t);
+                draw_h_dip = (tr.from_h + (self.size.1 - tr.from_h) * k).max(1.0);
+                let y_f = tr.from_y + (self.pos.1 as f32 - tr.from_y) * k;
+                top_px = y_f.round() as i32;
+                tr.current_h = draw_h_dip;
+                tr.current_y = y_f;
+                if tr.anchor_bottom {
+                    shift_y_dip = draw_h_dip - self.size.1;
+                }
+                clip_bounds = true;
+                if raw_t >= 1.0 {
+                    self.transition = None;
+                    draw_h_dip = self.size.1;
+                    top_px = self.pos.1;
+                    shift_y_dip = 0.0;
+                    clip_bounds = false;
+                } else {
+                    self.transition = Some(tr);
+                }
             }
+            w = (draw_w_dip * self.scale).ceil().max(1.0) as i32;
+            h = (draw_h_dip * self.scale).ceil().max(1.0) as i32;
         }
 
-        let left_px = self.pos.0;
-        let w = (self.size.0 * self.scale).ceil().max(1.0) as i32;
-        let h = (draw_h_dip * self.scale).ceil().max(1.0) as i32;
         self.visual_pos = (left_px, top_px);
 
         if !self.ensure_buffer(w, h) {
@@ -273,19 +334,23 @@ impl Surface {
                 self.target.BeginDraw();
                 self.target.Clear(Some(&Color::argb(0, 0, 0, 0).d2d(1.0)));
 
-                if clip_transition {
-                    let clip = D2D_RECT_F { left: 0.0, top: 0.0, right: self.size.0, bottom: draw_h_dip };
+                if clip_bounds {
+                    let clip = D2D_RECT_F { left: 0.0, top: 0.0, right: draw_w_dip, bottom: draw_h_dip };
                     self.target.PushAxisAlignedClip(&clip, D2D1_ANTIALIAS_MODE_ALIASED);
                 }
-                if shift_y_dip.abs() > 0.01 {
+                if shift_x_dip.abs() > 0.01 || shift_y_dip.abs() > 0.01 {
                     let identity = windows_numerics::Matrix3x2::identity();
-                    self.target.SetTransform(&windows_numerics::Matrix3x2 { M32: shift_y_dip, ..identity });
+                    self.target.SetTransform(&windows_numerics::Matrix3x2 {
+                        M31: shift_x_dip,
+                        M32: shift_y_dip,
+                        ..identity
+                    });
                     self.painter.draw(&root, gfx, state);
                     self.target.SetTransform(&identity);
                 } else {
                     self.painter.draw(&root, gfx, state);
                 }
-                if clip_transition {
+                if clip_bounds {
                     self.target.PopAxisAlignedClip();
                 }
 
@@ -302,7 +367,7 @@ impl Surface {
 
     pub fn present(&mut self) {
         let (w, h) = self.px;
-        let (x, y) = if self.transition.is_some() { self.visual_pos } else { self.pos };
+        let (x, y) = if self.transition.is_some() || self.edge_slide.is_some() { self.visual_pos } else { self.pos };
         unsafe {
             let screen = GetDC(None);
             let pos = POINT { x, y };
@@ -339,6 +404,7 @@ impl Surface {
 
     pub fn hide(&mut self) {
         self.painter.motion.clear();
+        self.edge_slide = None;
         self.transition = None;
         if self.visible {
             unsafe {

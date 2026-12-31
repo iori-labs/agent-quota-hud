@@ -6,6 +6,25 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum DockEdge {
+    /// Docked to the top edge of the monitor work area.
+    #[default]
+    Top,
+    /// Docked to the right edge of the monitor work area.
+    Right,
+}
+
+impl DockEdge {
+    pub fn label(self) -> &'static str {
+        match self {
+            DockEdge::Top => "顶部",
+            DockEdge::Right => "右侧",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum PeriodMode {
     /// Client-reported weekly quota reset window (default).
     #[default]
@@ -43,6 +62,14 @@ pub struct Config {
     pub pos_y: Option<i32>,
     /// Prevent accidental dragging of the L1 card.
     pub lock_position: bool,
+    /// Auto-hide into a thin edge sensor strip when docked to top or right edge (RDP-style).
+    pub auto_hide: bool,
+    /// Which screen edge auto-hide is docked to (`top` or `right`).
+    pub auto_hide_edge: DockEdge,
+    /// Hover delay (ms) on the edge sensor strip before sliding out.
+    pub auto_hide_expand_delay_ms: u64,
+    /// Delay (ms) after leaving L1 card before sliding back into the screen edge.
+    pub auto_hide_collapse_delay_ms: u64,
     /// Keep the HUD above ordinary windows.
     pub always_on_top: bool,
     /// Show the subtle 4px status dot beside each client icon in L1.
@@ -85,6 +112,10 @@ impl Default for Config {
             pos_x: None,
             pos_y: None,
             lock_position: false,
+            auto_hide: false,
+            auto_hide_edge: DockEdge::Top,
+            auto_hide_expand_delay_ms: 150,
+            auto_hide_collapse_delay_ms: 600,
             always_on_top: true,
             show_l1_status_dot: true,
             period_mode: PeriodMode::QuotaCycle,
@@ -120,6 +151,8 @@ impl Config {
     }
 
     pub fn sanitize(&mut self) {
+        self.auto_hide_expand_delay_ms = self.auto_hide_expand_delay_ms.clamp(40, 2000);
+        self.auto_hide_collapse_delay_ms = self.auto_hide_collapse_delay_ms.clamp(150, 5000);
         self.l3_auto_collapse_secs = self.l3_auto_collapse_secs.min(300);
         self.l2_auto_collapse_secs = self.l2_auto_collapse_secs.min(300);
         self.opacity = if self.opacity.is_finite() { self.opacity.clamp(0.60, 1.0) } else { 0.96 };
